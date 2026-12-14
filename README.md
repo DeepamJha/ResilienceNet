@@ -57,3 +57,43 @@ Service API Key Provisioning / Lookup:
 Webhook Signature Verification:
   rawBody + secret ─▶ HMAC-SHA256 hex ─▶ crypto.timingSafeEqual(expected, actual)
 ```
+
+---
+
+## Local Setup & Verification Commands
+
+### Prerequisites
+- Node.js 20+ and npm
+- Docker Desktop (PostgreSQL 16 + Redis 7)
+
+### Setup Steps
+
+1. **Copy environment template and adjust ports if needed:**
+   ```bash
+   cp .env.example .env
+   ```
+   > **Note:** If a local PostgreSQL instance is already listening on port `5432`, set `POSTGRES_PORT="5433"` and update `DATABASE_URL` in `.env` to use `127.0.0.1:5433`.
+
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+3. **Start PostgreSQL 16 and Redis 7 containers:**
+   ```bash
+   docker compose up -d --wait
+   docker compose ps
+   ```
+
+4. **Generate Prisma client, run migrations, and seed initial data:**
+   ```bash
+   npx prisma generate
+   npm run db:migrate
+   npm run db:seed
+   ```
+
+5. **Verify TypeScript compilation and tests:**
+   ```bash
+   npm run typecheck
+   npm test
+   ```
