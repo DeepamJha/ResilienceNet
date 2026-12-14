@@ -97,3 +97,14 @@ Webhook Signature Verification:
    npm run typecheck
    npm test
    ```
+
+---
+
+## Problems Encountered & Fixes
+
+| Symptom / Error | Root Cause | Fix Applied |
+| :--- | :--- | :--- |
+| `TCP 0.0.0.0:5432 LISTENING` (host `postgresql-x64-19` service occupying port 5432) | Local Windows PostgreSQL service was already bound to `5432`, which collides with Docker Postgres default port mapping. | Set `POSTGRES_PORT="5433"` and updated `DATABASE_URL` in `.env` to `127.0.0.1:5433` so Docker Compose maps `127.0.0.1:5433:5432`. |
+| `Error: P1000: Authentication failed against database server at 127.0.0.1, the provided database credentials for resilience_user are not valid.` | A pre-existing `resiliencenet_pgdata` Docker volume retained an older password, causing `postgres:16-alpine` to ignore the updated `POSTGRES_PASSWORD` in `.env`. | Recreated the Docker volumes cleanly with `docker compose down -v && docker compose up -d --wait` before running `npm run db:migrate`. |
+| `prisma/seed.ts(130,7): error TS2322: Type '{ ... }[]' is not assignable to type 'JsonNull \| InputJsonValue'.` | Under `strict: true`, `Prisma.InputJsonValue` rejects `PlaybookNode[]` / `PlaybookEdge[]` because `Record<string, unknown>` and TS object types lack a strict JSON index signature. | Added a `toJsonValue` helper in `prisma/seed.ts` serializing via `JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue`. |
+| `tsx prisma/seed.ts` does not auto-load `.env` unlike the `prisma` CLI | Running `npm run db:seed` directly via `tsx` skips Prisma CLI's automatic `.env` loading, leaving `DATABASE_URL` and `SEED_USER_PASSWORD` unset if not loaded explicitly. | Added `import "dotenv/config";` at the top of `prisma/seed.ts`. |
