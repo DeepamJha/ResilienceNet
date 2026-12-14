@@ -101,3 +101,114 @@ model MonitoredService {
   @@unique([workspaceId, slug])
   @@index([workspaceId, healthStatus])
 }
+
+model Incident {
+  id           String           @id @default(uuid())
+  clientSideId String           @unique
+  title        String
+  summary      String           @default("")
+  severity     Severity         @default(P2_NORMAL)
+  status       IncidentStatus   @default(OPEN)
+  occurredAt   DateTime         @default(now()) // Preserves actual client-side failure timestamp
+  serviceId    String
+  service      MonitoredService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  workspaceId  String
+  workspace    Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  claimedById  String?
+  claimedBy    User?            @relation("ClaimedByEngineer", fields: [claimedById], references: [id])
+  playbookRuns PlaybookRun[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  // Leads with workspaceId to match tenant-scoped dashboard queries
+  @@index([workspaceId, status, severity, occurredAt(sort: Desc)])
+  @@index([serviceId, status, occurredAt(sort: Desc)])
+}
+
+model WebhookEvent {
+  id             String           @id @default(uuid())
+  serviceId      String
+  service        MonitoredService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  idempotencyKey String
+  eventType      String
+  payloadJson    Json
+  signature      String
+  status         WebhookStatus    @default(PENDING)
+  retryCount     Int              @default(0)
+  lastError      String?
+  deliveredAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([serviceId, idempotencyKey])
+  @@index([serviceId, status, createdAt(sort: Desc)])
+}
+
+model WorkerJob {
+  id          String      @id @default(uuid())
+  jobType     String      // DELIVER_WEBHOOK | RUN_PLAYBOOK_NODE
+  priority    JobPriority @default(P2_NORMAL)
+  status      JobStatus   @default(QUEUED)
+  payloadJson Json
+  retryCount  Int         @default(0)
+  maxRetries  Int         @default(3)
+  errorLog    String?
+  enqueuedAt  DateTime?   // Null until LPUSH succeeds; lets sweeper recover pre-Redis crashes
+  workspaceId String
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([workspaceId, priority, status, createdAt])
+  @@index([status, enqueuedAt, createdAt])
+}
+
+model AnomalyLog {
+  id           String           @id @default(uuid())
+  serviceId    String
+  service      MonitoredService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  statusCode   Int
+  endpoint     String
+  latencyMs    Int              @default(0)
+  errorMessage String?
+  createdAt    DateTime         @default(now())
+
+  @@index([serviceId, statusCode, createdAt(sort: Desc)])
+}
+
+model PlaybookWorkflow {
+  id          String        @id @default(uuid())
+  name        String
+  triggerType String        // NOGINX_500_SPIKE | WEBHOOK_DLQ_THRESHOLD
+  isActive    Boolean       @default(true)
+  nodesJson   Json
+  edgesJson   Json
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  runs        PlaybookRun[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, triggerType, isActive])
+}
+
+model PlaybookRun {
+  id            String            @id @default(uuid())
+  workflowId    String
+  workflow      PlaybookWorkflow  @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  incidentId    String?
+  incident      Incident?         @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  workspaceId   String
+  workspace     Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  status        PlaybookRunStatus @default(RUNNING)
+  currentNodeId String?
+  stateJson     Json
+  approvedById  String?
+  approvedBy    User?             @relation("ApprovedByAdmin", fields: [approvedById], references: [id])
+  startedAt     DateTime          @default(now())
+  completedAt   DateTime?
+  updatedAt     DateTime          @updatedAt
+
+  @@index([workspaceId, status, updatedAt(sort: Desc)])
+}
