@@ -99,3 +99,69 @@ export const PlaybookEdgeSchema = z.object({
   conditionBranch: z.enum(["TRUE", "FALSE", "ALWAYS"]).default("ALWAYS"),
 });
 export type PlaybookEdge = z.infer<typeof PlaybookEdgeSchema>;
+
+// 5. The v2 AI Seam: TriageStrategy & Evidence Tags
+export const EvidenceTagSchema = z.enum(["SEEN", "INFERRED", "UNKNOWN"]);
+export type EvidenceTag = z.infer<typeof EvidenceTagSchema>;
+
+export const TriageFindingSchema = z.object({
+  tag: EvidenceTagSchema,
+  statement: z.string(),
+});
+
+export const TriageResultSchema = z.object({
+  severityScore: z.number().min(1).max(10),
+  recommendedSeverity: SeveritySchema,
+  rootCauseSummary: z.string(),
+  findings: z.array(TriageFindingSchema).min(1),
+});
+export type TriageResult = z.infer<typeof TriageResultSchema>;
+
+export interface TriageInput {
+  serviceName: string;
+  serviceCriticality: number;
+  error500CountLastWindow: number;
+  failedWebhookCount: number;
+  recentEndpoints: string[];
+}
+
+export interface TriageStrategy {
+  evaluate(input: TriageInput): Promise<TriageResult>;
+}
+
+// 6. Tenant-Scoped WebSocket Event Envelopes
+const BaseWsEnvelope = z.object({
+  workspaceId: z.string().uuid(),
+  timestamp: z.string().datetime(),
+});
+
+export const WsEventEnvelopeSchema = z.discriminatedUnion("type", [
+  BaseWsEnvelope.extend({
+    type: z.literal("INCIDENT_UPDATED"),
+    payload: z.object({
+      incidentId: z.string().uuid(),
+      status: IncidentStatusSchema,
+      severity: SeveritySchema,
+      claimedById: z.string().uuid().nullable(),
+      occurredAt: z.string().datetime(),
+    }),
+  }),
+  BaseWsEnvelope.extend({
+    type: z.literal("PLAYBOOK_NODE_STATUS"),
+    payload: z.object({
+      runId: z.string().uuid(),
+      nodeId: z.string(),
+      status: z.enum(["RUNNING", "AWAITING_APPROVAL", "SUCCESS", "FAILED"]),
+    }),
+  }),
+  BaseWsEnvelope.extend({
+    type: z.literal("ANOMALY_LOG_STREAM"),
+    payload: z.object({
+      serviceId: z.string().uuid(),
+      statusCode: z.number().int(),
+      endpoint: z.string(),
+      latencyMs: z.number().int(),
+    }),
+  }),
+]);
+export type WsEventEnvelope = z.infer<typeof WsEventEnvelopeSchema>;
