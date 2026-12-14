@@ -1,0 +1,54 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  ADMIN
+  ON_CALL
+}
+
+enum Severity {
+  P0_CRITICAL
+  P1_HIGH
+  P2_NORMAL
+}
+
+enum IncidentStatus {
+  OPEN
+  CLAIMED
+  RESOLVED
+}
+
+enum WebhookStatus {
+  PENDING
+  DELIVERED
+  FAILED
+  DLQ
+}
+
+enum JobPriority {
+  P0_CRITICAL
+  P1_HIGH
+  P2_NORMAL
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCESS
+  FAILED
+  DLQ
+}
+
+enum PlaybookRunStatus {
+  RUNNING
+  AWAITING_APPROVAL
+  SUCCESS
+  REJECTED
+  FAILED
+}
