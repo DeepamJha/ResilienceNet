@@ -53,3 +53,49 @@ export function assertValidTransition<T extends string>(
     throw new Error(`Illegal ${machineName} transition: ${from} -> ${to}`);
   }
 }
+
+// 3. Offline Batch Sync Contracts (Preserves client-side occurredAt)
+export const IncidentSyncItemSchema = z.object({
+  clientSideId: z.string().uuid(),
+  serviceId: z.string().uuid(),
+  title: z.string().min(3).max(200),
+  summary: z.string().max(2000).default(""),
+  severity: SeveritySchema,
+  occurredAt: z.string().datetime(),
+});
+export type IncidentSyncItem = z.infer<typeof IncidentSyncItemSchema>;
+
+export const BatchSyncRequestSchema = z.object({
+  incidents: z.array(IncidentSyncItemSchema).min(1).max(100),
+});
+export type BatchSyncRequest = z.infer<typeof BatchSyncRequestSchema>;
+
+// 4. Playbook Graph Contracts
+export const PlaybookNodeTypeSchema = z.enum([
+  "TRIGGER",
+  "LOG_QUERY",
+  "TRIAGE",
+  "CONDITION",
+  "ACTION",
+]);
+export type PlaybookNodeType = z.infer<typeof PlaybookNodeTypeSchema>;
+
+export const PlaybookNodeSchema = z.object({
+  id: z.string().min(1),
+  type: PlaybookNodeTypeSchema,
+  position: z.object({ x: z.number(), y: z.number() }),
+  data: z.object({
+    label: z.string(),
+    requiresApproval: z.boolean().default(false),
+    config: z.record(z.unknown()).default({}),
+  }),
+});
+export type PlaybookNode = z.infer<typeof PlaybookNodeSchema>;
+
+export const PlaybookEdgeSchema = z.object({
+  id: z.string().min(1),
+  source: z.string().min(1),
+  target: z.string().min(1),
+  conditionBranch: z.enum(["TRUE", "FALSE", "ALWAYS"]).default("ALWAYS"),
+});
+export type PlaybookEdge = z.infer<typeof PlaybookEdgeSchema>;
