@@ -52,3 +52,52 @@ enum PlaybookRunStatus {
   REJECTED
   FAILED
 }
+
+model Workspace {
+  id                String             @id @default(uuid())
+  name              String             @unique
+  users             User[]
+  monitoredServices MonitoredService[]
+  incidents         Incident[]
+  workerJobs        WorkerJob[]
+  playbooks         PlaybookWorkflow[]
+  playbookRuns      PlaybookRun[]
+  createdAt         DateTime           @default(now())
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String
+  name         String
+  role         UserRole      @default(ON_CALL)
+  workspaceId  String
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  claimedItems Incident[]    @relation("ClaimedByEngineer")
+  approvedRuns PlaybookRun[] @relation("ApprovedByAdmin")
+  createdAt    DateTime      @default(now())
+
+  @@index([workspaceId, role])
+}
+
+model MonitoredService {
+  id            String         @id @default(uuid())
+  name          String
+  slug          String
+  endpointUrl   String
+  apiKeyPrefix  String
+  apiKeyHash    String         @unique
+  webhookSecret String
+  healthStatus  String         @default("HEALTHY")
+  criticality   Int            @default(5)
+  workspaceId   String
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  incidents     Incident[]
+  webhooks      WebhookEvent[]
+  anomalyLogs   AnomalyLog[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, healthStatus])
+}
