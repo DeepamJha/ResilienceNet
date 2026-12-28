@@ -1,3 +1,6 @@
+import { Session } from "./session";
+import { Desk } from "./Desk";
+import { Replay } from "./Replay";
 import { createRoot } from "react-dom/client";
 import {
   QueryClient,
@@ -39,8 +42,15 @@ export function Readiness() {
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <main className="max-w-5xl mx-auto p-8">
-      <h1>ResilienceNet</h1>
-      <Readiness />
+      <header>
+        <span aria-hidden="true">∿</span> ResilienceNet
+      </header>
+      <Session preview={<Replay />}>
+        <Desk />
+      </Session>
+      <footer>
+        <Readiness />
+      </footer>
     </main>
   </QueryClientProvider>,
 );

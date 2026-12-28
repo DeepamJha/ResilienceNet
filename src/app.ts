@@ -58,5 +58,8 @@ export function createApp(probe = readDatabase) {
   app.use("/incidents", incidents);
   app.use(errors);
   app.use(express.static("apps/web/dist"));
+  app.get(["/login", "/dashboard"], (_req, res) =>
+    res.sendFile("apps/web/dist/index.html", { root: process.cwd() }),
+  );
   return app;
 }
