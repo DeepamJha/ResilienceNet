@@ -1,3 +1,5 @@
+import { auth } from "./auth";
+import { errors } from "./http";
 import express from "express";
 import { randomUUID } from "node:crypto";
 import { prisma } from "./lib/prisma";
@@ -36,6 +38,25 @@ export function createApp(probe = readDatabase) {
       res.status(503).json({ ready: false });
     }
   });
+  app.use((req, res, next) => {
+    if (
+      req.method === "POST" &&
+      req.path !== "/incidents/batch-sync" &&
+      req.get("X-Desk") !== "1"
+    ) {
+      res
+        .status(403)
+        .json({
+          error: "Missing browser header",
+          requestId: res.locals.requestId,
+        });
+      return;
+    }
+    next();
+  });
+  app.use(express.json({ limit: "1mb" }));
+  app.use("/auth", auth);
+  app.use(errors);
   app.use(express.static("apps/web/dist"));
   return app;
 }
