@@ -1,3 +1,4 @@
+import { limit } from "./rate";
 import { incidents } from "./incidents";
 import { auth } from "./auth";
 import { errors } from "./http";
@@ -53,6 +54,9 @@ export function createApp(probe = readDatabase) {
     }
     next();
   });
+  app.use("/auth/login", limit(40));
+  app.use("/incidents/batch-sync", limit(2000, 1000));
+  app.use("/incidents", limit(2500, 1000));
   app.use(express.json({ limit: "1mb" }));
   app.use("/auth", auth);
   app.use("/incidents", incidents);

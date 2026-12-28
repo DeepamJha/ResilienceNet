@@ -9,7 +9,12 @@ import {
 } from "@tanstack/react-query";
 import "./style.css";
 const client = new QueryClient({
-  defaultOptions: { queries: { retry: false } },
+  defaultOptions: {
+    queries: {
+      retry: (attempt, error) => attempt < 2 && error instanceof TypeError,
+      retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 2000),
+    },
+  },
 });
 export function Readiness() {
   const check = useQuery({
