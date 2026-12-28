@@ -25,7 +25,7 @@ async function main() {
   });
 
   // 2. Upsert ADMIN and ON_CALL Users (update: {} preserves existing passwords)
-  const admin = await prisma.user.upsert({
+  await prisma.user.upsert({
     where: { email: "admin@acme.dev" },
     update: {},
     create: {
@@ -48,6 +48,19 @@ async function main() {
       workspaceId: workspace.id,
     },
   });
+
+  const other = await prisma.workspace.upsert({
+    where: { name: "Harbour Labs" },
+    create: { name: "Harbour Labs" }, update: {},
+  })
+  for (const [name,email,workspaceId] of [
+    ["Priya","priya@example.test",workspace.id],
+    ["Kai","kai@example.test",other.id],
+  ] as const) {
+    await prisma.user.upsert({
+      where: {email}, update: {}, create: { name,email,workspaceId,passwordHash },
+    })
+  }
 
   // 3. Upsert 3 Monitored Services with Generated Keys on First Run Only
   const serviceSpecs = [
@@ -115,7 +128,7 @@ async function main() {
       occurredAt: new Date(Date.now() - 5 * 60 * 1000),
       serviceId: primaryService.id,
       workspaceId: workspace.id,
-      claimedById: admin.id,
+
     },
   });
 
