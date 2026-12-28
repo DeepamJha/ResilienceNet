@@ -1,0 +1,46 @@
+import { createRoot } from "react-dom/client";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
+import "./style.css";
+const client = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+});
+export function Readiness() {
+  const check = useQuery({
+    queryKey: ["ready"],
+    queryFn: async () => {
+      const response = await fetch("/ready", {
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!response.ok) throw Error("Database unavailable");
+      return (await response.json()).ready === true;
+    },
+  });
+  return (
+    <section className="flex items-center gap-4 flex-wrap">
+      <span role="status">
+        {check.isFetching
+          ? "Checking connection…"
+          : check.error
+            ? "Connection unavailable"
+            : check.data
+              ? "Database connected"
+              : "Database unavailable"}
+      </span>
+      <button disabled={check.isFetching} onClick={() => check.refetch()}>
+        Check again
+      </button>
+    </section>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={client}>
+    <main className="max-w-5xl mx-auto p-8">
+      <h1>ResilienceNet</h1>
+      <Readiness />
+    </main>
+  </QueryClientProvider>,
+);

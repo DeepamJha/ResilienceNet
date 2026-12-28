@@ -36,5 +36,6 @@ export function createApp(probe = readDatabase) {
       res.status(503).json({ ready: false });
     }
   });
+  app.use(express.static("apps/web/dist"));
   return app;
 }
