@@ -1,3 +1,4 @@
+import { ingest } from "./ingest";
 import { Router } from "express";
 import { z } from "zod";
 import { viewer } from "./auth";
@@ -22,6 +23,7 @@ const select = {
   claimedBy: { select: { id: true, name: true } },
 } as const;
 export const incidents = Router();
+incidents.post("/batch-sync", ingest);
 incidents.get(
   "/",
   route(async (req, res) => {
