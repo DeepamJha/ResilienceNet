@@ -1,0 +1,108 @@
+10000 before selective
+Limit  (cost=1.90..42.84 rows=25 width=64) (actual time=0.245..0.249 rows=25 loops=1)
+  Buffers: shared hit=28
+  ->  Incremental Sort  (cost=1.90..167.29 rows=101 width=64) (actual time=0.244..0.246 rows=25 loops=1)
+        Sort Key: "occurredAt" DESC, id DESC
+        Presorted Key: "occurredAt"
+        Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 28kB  Peak Memory: 28kB
+        Buffers: shared hit=28
+        ->  Index Scan using "Incident_workspaceId_status_severity_occurredAt_idx" on "Incident"  (cost=0.29..162.74 rows=101 width=64) (actual time=0.189..0.229 rows=26 loops=1)
+              Index Cond: (("workspaceId" = 'a2c662de-ad8f-4b7f-9085-ab8487f6f2ba'::text) AND (status = 'OPEN'::"IncidentStatus") AND (severity = 'P0_CRITICAL'::"Severity"))
+              Buffers: shared hit=28
+Planning:
+  Buffers: shared hit=76
+Planning Time: 0.314 ms
+Execution Time: 0.262 ms
+10000 before broad
+Limit  (cost=711.23..711.30 rows=25 width=64) (actual time=5.473..5.477 rows=25 loops=1)
+  Buffers: shared hit=304
+  ->  Sort  (cost=711.23..736.24 rows=10001 width=64) (actual time=5.472..5.474 rows=25 loops=1)
+        Sort Key: "occurredAt" DESC, id DESC
+        Sort Method: top-N heapsort  Memory: 28kB
+        Buffers: shared hit=304
+        ->  Seq Scan on "Incident"  (cost=0.00..429.01 rows=10001 width=64) (actual time=0.008..4.108 rows=10001 loops=1)
+              Filter: ("workspaceId" = 'a2c662de-ad8f-4b7f-9085-ab8487f6f2ba'::text)
+              Buffers: shared hit=304
+Planning Time: 0.071 ms
+Execution Time: 5.490 ms
+10000 after selective
+Limit  (cost=1.90..42.84 rows=25 width=64) (actual time=0.073..0.076 rows=25 loops=1)
+  Buffers: shared hit=28
+  ->  Incremental Sort  (cost=1.90..167.29 rows=101 width=64) (actual time=0.072..0.074 rows=25 loops=1)
+        Sort Key: "occurredAt" DESC, id DESC
+        Presorted Key: "occurredAt"
+        Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 28kB  Peak Memory: 28kB
+        Buffers: shared hit=28
+        ->  Index Scan using "Incident_workspaceId_status_severity_occurredAt_idx" on "Incident"  (cost=0.29..162.74 rows=101 width=64) (actual time=0.019..0.059 rows=26 loops=1)
+              Index Cond: (("workspaceId" = 'a2c662de-ad8f-4b7f-9085-ab8487f6f2ba'::text) AND (status = 'OPEN'::"IncidentStatus") AND (severity = 'P0_CRITICAL'::"Severity"))
+              Buffers: shared hit=28
+Planning:
+  Buffers: shared hit=5 read=1
+Planning Time: 0.165 ms
+Execution Time: 0.089 ms
+10000 after broad
+Limit  (cost=0.41..4.02 rows=25 width=64) (actual time=0.035..0.041 rows=25 loops=1)
+  Buffers: shared hit=1 read=3
+  ->  Index Scan using desk_trial_time on "Incident"  (cost=0.41..1444.12 rows=10001 width=64) (actual time=0.034..0.039 rows=25 loops=1)
+        Index Cond: ("workspaceId" = 'a2c662de-ad8f-4b7f-9085-ab8487f6f2ba'::text)
+        Buffers: shared hit=1 read=3
+Planning Time: 0.044 ms
+Execution Time: 0.048 ms
+Rollback verified, fixture rows remaining 0
+100000 before selective
+Limit  (cost=2.06..44.07 rows=25 width=64) (actual time=0.101..0.104 rows=25 loops=1)
+  Buffers: shared hit=54
+  ->  Incremental Sort  (cost=2.06..1468.91 rows=873 width=64) (actual time=0.100..0.101 rows=25 loops=1)
+        Sort Key: "occurredAt" DESC, id DESC
+        Presorted Key: "occurredAt"
+        Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 28kB  Peak Memory: 28kB
+        Buffers: shared hit=54
+        ->  Index Scan using "Incident_workspaceId_status_severity_occurredAt_idx" on "Incident"  (cost=0.42..1429.62 rows=873 width=64) (actual time=0.021..0.089 rows=26 loops=1)
+              Index Cond: (("workspaceId" = 'a2c662de-ad8f-4b7f-9085-ab8487f6f2ba'::text) AND (status = 'OPEN'::"IncidentStatus") AND (severity = 'P0_CRITICAL'::"Severity"))
+              Buffers: shared hit=54
+Planning:
+  Buffers: shared hit=56
+Planning Time: 0.230 ms
+Execution Time: 0.114 ms
+100000 before broad
+Limit  (cost=6030.68..6033.59 rows=25 width=64) (actual time=22.672..25.896 rows=25 loops=1)
+  Buffers: shared hit=3422
+  ->  Gather Merge  (cost=6030.68..15753.65 rows=83334 width=64) (actual time=22.671..25.892 rows=25 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=3422
+        ->  Sort  (cost=5030.65..5134.82 rows=41667 width=64) (actual time=19.777..19.779 rows=25 loops=3)
+              Sort Key: "occurredAt" DESC, id DESC
+              Sort Method: top-N heapsort  Memory: 28kB
+              Buffers: shared hit=3422
+              Worker 0:  Sort Method: top-N heapsort  Memory: 28kB
+              Worker 1:  Sort Method: top-N heapsort  Memory: 28kB
+              ->  Parallel Seq Scan on "Incident"  (cost=0.00..3854.84 rows=41667 width=64) (actual time=0.011..14.769 rows=33334 loops=3)
+                    Filter: ("workspaceId" = 'a2c662de-ad8f-4b7f-9085-ab8487f6f2ba'::text)
+                    Buffers: shared hit=3334
+Planning Time: 0.048 ms
+Execution Time: 26.009 ms
+100000 after selective
+Limit  (cost=2.06..44.07 rows=25 width=64) (actual time=0.071..0.074 rows=25 loops=1)
+  Buffers: shared hit=29
+  ->  Incremental Sort  (cost=2.06..1468.91 rows=873 width=64) (actual time=0.070..0.071 rows=25 loops=1)
+        Sort Key: "occurredAt" DESC, id DESC
+        Presorted Key: "occurredAt"
+        Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 28kB  Peak Memory: 28kB
+        Buffers: shared hit=29
+        ->  Index Scan using "Incident_workspaceId_status_severity_occurredAt_idx" on "Incident"  (cost=0.42..1429.62 rows=873 width=64) (actual time=0.021..0.059 rows=26 loops=1)
+              Index Cond: (("workspaceId" = 'a2c662de-ad8f-4b7f-9085-ab8487f6f2ba'::text) AND (status = 'OPEN'::"IncidentStatus") AND (severity = 'P0_CRITICAL'::"Severity"))
+              Buffers: shared hit=29
+Planning:
+  Buffers: shared hit=5 read=1
+Planning Time: 0.155 ms
+Execution Time: 0.085 ms
+100000 after broad
+Limit  (cost=0.42..4.17 rows=25 width=64) (actual time=0.044..0.051 rows=25 loops=1)
+  Buffers: shared hit=2 read=3
+  ->  Index Scan using desk_trial_time on "Incident"  (cost=0.42..15010.00 rows=100001 width=64) (actual time=0.043..0.049 rows=25 loops=1)
+        Index Cond: ("workspaceId" = 'a2c662de-ad8f-4b7f-9085-ab8487f6f2ba'::text)
+        Buffers: shared hit=2 read=3
+Planning Time: 0.041 ms
+Execution Time: 0.058 ms
+Rollback verified, fixture rows remaining 0

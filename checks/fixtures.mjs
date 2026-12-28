@@ -37,6 +37,7 @@ export async function fixture() {
     });
   return {
     service,
+    key,
     item,
     send,
     dispose: () => db.monitoredService.delete({ where: { id: service.id } }),
