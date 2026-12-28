@@ -105,7 +105,7 @@ model MonitoredService {
 
 model Incident {
   id           String           @id @default(uuid())
-  clientSideId String           @unique
+  clientSideId String
   title        String
   summary      String           @default("")
   severity     Severity         @default(P2_NORMAL)
@@ -121,6 +121,7 @@ model Incident {
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
+  @@unique([serviceId, clientSideId])
   // Leads with workspaceId to match tenant-scoped dashboard queries
   @@index([workspaceId, status, severity, occurredAt(sort: Desc)])
   @@index([serviceId, status, occurredAt(sort: Desc)])

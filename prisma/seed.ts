@@ -117,7 +117,7 @@ async function main() {
     throw new Error("Expected at least one MonitoredService to exist after seeding");
   }
   await prisma.incident.upsert({
-    where: { clientSideId: "00000000-0000-4000-8000-000000000001" },
+    where: { serviceId_clientSideId: {serviceId: primaryService.id, clientSideId: "00000000-0000-4000-8000-000000000001"} },
     update: {},
     create: {
       clientSideId: "00000000-0000-4000-8000-000000000001",
