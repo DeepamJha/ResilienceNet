@@ -27,6 +27,8 @@ with sync_playwright() as playwright:
     assert rohan.evaluate("document.documentElement.scrollWidth <= innerWidth")
     row(priya).get_by_role("button", name="Claim").click()
     expect(row(priya)).to_contain_text("CLAIMED")
+    if os.getenv("CAPTURE_DESK"):
+        priya.screenshot(path="docs/evidence/desk.png")
     row(rohan).get_by_role("button", name="Claim").click()
     expect(rohan.get_by_text("Incident changed.", exact=False)).to_be_visible()
     expect(row(rohan)).to_contain_text("Priya")
