@@ -94,7 +94,6 @@ async function main() {
           workspaceId: workspace.id,
         },
       });
-      console.log(`[FIRST SEED] ${spec.slug} API Key (save this): ${generatedKey.rawKey}`);
       services.push(created);
     }
   }
