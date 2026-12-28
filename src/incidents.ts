@@ -1,0 +1,71 @@
+import { Router } from "express";
+import { z } from "zod";
+import { viewer } from "./auth";
+import { route, Problem } from "./http";
+import { prisma } from "./lib/prisma";
+import { IncidentStatusSchema, SeveritySchema } from "./types/contracts";
+
+const filters = z
+  .object({
+    status: IncidentStatusSchema.optional(),
+    severity: SeveritySchema.optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    cursor: z.string().uuid().optional(),
+  })
+  .strict();
+const select = {
+  id: true,
+  title: true,
+  severity: true,
+  status: true,
+  occurredAt: true,
+  claimedBy: { select: { id: true, name: true } },
+} as const;
+export const incidents = Router();
+incidents.get(
+  "/",
+  route(async (req, res) => {
+    const { workspaceId } = await viewer(req);
+    const { status, severity, limit, cursor } = filters.parse(req.query);
+    const anchor = cursor
+      ? await prisma.incident.findFirst({
+          where: { id: cursor, workspaceId },
+          select: { occurredAt: true },
+        })
+      : null;
+    if (cursor && !anchor) throw new Problem(400, "Invalid cursor");
+    const items = await prisma.incident.findMany({
+      where: {
+        workspaceId,
+        status,
+        severity,
+        ...(anchor && {
+          OR: [
+            { occurredAt: { lt: anchor.occurredAt } },
+            { occurredAt: anchor.occurredAt, id: { lt: cursor } },
+          ],
+        }),
+      },
+      select,
+      take: limit + 1,
+      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+    });
+    res.json({
+      items: items.slice(0, limit),
+      nextCursor: items.length > limit ? items[limit - 1]?.id : null,
+    });
+  }),
+);
+incidents.get(
+  "/:id",
+  route(async (req, res) => {
+    const { workspaceId } = await viewer(req);
+    const id = z.string().uuid().parse(req.params.id);
+    const item = await prisma.incident.findFirst({
+      where: { id, workspaceId },
+      select,
+    });
+    if (!item) throw new Problem(404, "Incident unavailable");
+    res.json(item);
+  }),
+);

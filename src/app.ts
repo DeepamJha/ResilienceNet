@@ -1,3 +1,4 @@
+import { incidents } from "./incidents";
 import { auth } from "./auth";
 import { errors } from "./http";
 import express from "express";
@@ -44,18 +45,17 @@ export function createApp(probe = readDatabase) {
       req.path !== "/incidents/batch-sync" &&
       req.get("X-Desk") !== "1"
     ) {
-      res
-        .status(403)
-        .json({
-          error: "Missing browser header",
-          requestId: res.locals.requestId,
-        });
+      res.status(403).json({
+        error: "Missing browser header",
+        requestId: res.locals.requestId,
+      });
       return;
     }
     next();
   });
   app.use(express.json({ limit: "1mb" }));
   app.use("/auth", auth);
+  app.use("/incidents", incidents);
   app.use(errors);
   app.use(express.static("apps/web/dist"));
   return app;
