@@ -71,3 +71,41 @@ incidents.get(
     res.json(item);
   }),
 );
+
+for (const action of ["claim", "resolve"] as const) {
+  incidents.post(
+    "/:id/" + action,
+    route(async (req, res) => {
+      const user = await viewer(req);
+      const id = z.string().uuid().parse(req.params.id);
+      const updated = await prisma.$transaction(async (tx) => {
+        const [row] = await tx.$queryRaw<
+          { status: string; claimedById: string | null }[]
+        >`
+ SELECT status,"claimedById" FROM "Incident"
+ WHERE id=${id} AND "workspaceId"=${user.workspaceId} FOR UPDATE`;
+        if (!row) throw new Problem(404, "Incident unavailable");
+        if (row.status !== (action === "claim" ? "OPEN" : "CLAIMED"))
+          throw new Problem(
+            409,
+            "Incident changed. Refresh to see the current owner.",
+          );
+        if (
+          action === "resolve" &&
+          row.claimedById !== user.id &&
+          user.role !== "ADMIN"
+        )
+          throw new Problem(403, "Only the owner or an admin can resolve");
+        return tx.incident.update({
+          where: { id, workspaceId: user.workspaceId },
+          data:
+            action === "claim"
+              ? { status: "CLAIMED", claimedById: user.id }
+              : { status: "RESOLVED" },
+          select,
+        });
+      });
+      res.json(updated);
+    }),
+  );
+}
