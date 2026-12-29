@@ -65,4 +65,4 @@ A checkout failure at 04:34 UTC displays as 10:04 IST even when the sender retri
 
 This release covers synchronous intake and responder actions. Redis 7 is available in Compose for future work. There is no notification worker or escalation service in this release. The interface uses original CSS, system fonts and synthetic fixtures. No third-party design assets were used.
 
-**Release checkpoint** · RN-00 through RN-11 include the compiled browser flow and the [green workflow at bd1a3da](https://github.com/DeepamJha/ResilienceNet/actions/runs/52356501230). See the evidence log for subsequent measurements and remaining checks.
+**Release checkpoint** · The [recording](docs/evidence/walkthrough.mp4), [restart trace](docs/evidence/recovery.json), [comparison](docs/decisions.md) and [load results](docs/release-evidence.md) cover RN-12 through RN-14. Run `node checks/evidence.mjs` to verify saved counts and p95 values. Run `node checks/restart.mjs` with the compiled server stopped to reproduce a dropped claim response.

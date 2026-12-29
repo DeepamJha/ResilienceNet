@@ -39,6 +39,7 @@ jobs:
           npm run db:seed
           npm run typecheck
           npm test
+          node checks/evidence.mjs
           npm run build
           npm run build --prefix apps/web
       - run: |
