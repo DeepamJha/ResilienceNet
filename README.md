@@ -1,110 +1,64 @@
-# ResilienceNet
+# Can two engineers claim one incident?
 
-ResilienceNet is a multi-tenant, developer-first incident response and reliability platform inspired by:
+Open the signed-out page and select **Replay race** to inspect one synthetic checkout incident. The 20 cells show recorded HTTP responses. The highlighted responder matches the owner read back from PostgreSQL. Run `node checks/race.mjs` against a disposable seeded server to repeat it.
 
-- **PagerDuty**: Priority-tiered job queuing (`P0_CRITICAL`, `P1_HIGH`, `P2_NORMAL`), concurrency-safe incident claiming via row locks, SHA-256 hashed `rn_live_` service API keys, and constant-time HMAC-SHA256 webhook verification.
-- **Incident.io**: A pluggable `TriageStrategy` contract with explicit evidence tags (`SEEN`, `INFERRED`, `UNKNOWN`) and DAG-based automated remediation playbooks (`TRIGGER -> LOG_QUERY -> TRIAGE -> CONDITION -> ACTION`) with human-in-the-loop approval gates.
-- **Better Stack**: Tenant-scoped WebSocket event envelopes (`workspaceId` required on every frame) and offline-resilient incident batch synchronization preserving original client-side `occurredAt` timestamps.
+| API revision | Concurrent logins | Trials | Ownership violations | Unexpected outcomes | Claim p95 |
+|---|---:|---:|---:|---:|---:|
+| 2895a5d | 20 | 10 | 0 | 0 | 43.25 ms |
 
----
+Each trial produced one 200 and nineteen 409s. This was a loopback test on PostgreSQL 16.13. [Raw results](docs/evidence/race.json) · [Decision and interview guide](docs/decisions.md) · [Release evidence](docs/release-evidence.md) · [Ticket history](CHANGELOG.md)
 
-## Architecture & Code Flow (Foundation Layer)
+## Run from zero
 
-### 1. Multi-Tenant Data Model (`prisma/schema.prisma`)
+Use Node 24, npm, PowerShell and Docker Desktop with Compose v2. In a new checkout use only disposable data. The API binds to 127.0.0.1. The sample values in .env.example are public local fixtures.
 
-Every operational table is scoped to a `Workspace` and indexed leading with `workspaceId` so tenant-scoped queries never scan across workspaces:
-
-```text
-Workspace (tenant root)
- ├── User (ADMIN | ON_CALL) ──[claimedItems]──▶ Incident
- ├── MonitoredService (apiKeyHash SHA-256, webhookSecret)
- │    ├── Incident (clientSideId unique, occurredAt preserved)
- │    ├── WebhookEvent ((serviceId, idempotencyKey) unique)
- │    └── AnomalyLog (statusCode, latencyMs, endpoint)
- ├── WorkerJob (priority, status, enqueuedAt sweeper flag)
- └── PlaybookWorkflow (nodesJson, edgesJson)
-      └── PlaybookRun (status, currentNodeId, approvedById)
+```powershell
+git clone -b feature/incident-desk-rn01 https://github.com/DeepamJha/ResilienceNet.git
+Set-Location ResilienceNet
+Copy-Item .env.example .env
+npm ci
+npm ci --prefix apps/web
+docker compose up -d --wait
+npx prisma generate
+npx prisma migrate deploy
+npm run db:seed
+npm run typecheck
+npm test
+npm run build
+npm run build --prefix apps/web
+npm start
 ```
 
-### 2. Contracts & State-Machine Guards (`src/types/contracts.ts`)
+Open [the desk](http://127.0.0.1:4000/login). Use priya@example.test and oncall@acme.dev in separate browser profiles with the local SEED_USER_PASSWORD. Both should see the open sample. Claim as Priya, click the stale Claim in the other profile and inspect the winner. Resolve as Priya and reload. Kai at kai@example.test sees a separate empty workspace.
 
-All runtime boundaries and state transitions are guarded by Zod schemas and explicit transition tables (`assertValidTransition`):
+For the complete intake demo, run these checks in a second terminal. Browser automation uses Python 3.12 and Playwright as test tools. Each script creates temporary synthetic fixtures as needed.
 
-```text
-WorkerJob States:
-  QUEUED ──▶ RUNNING ──▶ SUCCESS
-                │
-                ├──▶ FAILED ──▶ QUEUED (retry)
-                │      │
-                │      └──▶ DLQ ──▶ QUEUED (manual replay)
-                └──▶ DLQ
-
-PlaybookRun States:
-  RUNNING ──▶ AWAITING_APPROVAL ──▶ RUNNING (admin approved)
-     │               │
-     ├──▶ SUCCESS    └──▶ REJECTED (admin rejected)
-     └──▶ FAILED
+```powershell
+node checks/api.mjs
+node checks/ingest.mjs
+node checks/ownership.mjs
+node checks/race.mjs
+python -m pip install playwright==1.51.0
+python -m playwright install chromium
+node checks/browser.mjs
 ```
 
-### 3. Crypto & Verification Flow (`src/lib/apiKey.ts`)
+On Windows set the Python executable as described in the [runbook](docs/runbook.md). Development uses `npm run dev` and `npm run dev --prefix apps/web` in separate terminals.
 
-```text
-Service API Key Provisioning / Lookup:
-  generateServiceApiKey() ─▶ "rn_live_<40 hex chars>"
-     ├── prefix (first 12 chars) ──▶ stored in MonitoredService.apiKeyPrefix
-     └── hashApiKey(rawKey)      ──▶ SHA-256 hex stored in MonitoredService.apiKeyHash
+## The path of one report
 
-Webhook Signature Verification:
-  rawBody + secret ─▶ HMAC-SHA256 hex ─▶ crypto.timingSafeEqual(expected, actual)
+```mermaid
+flowchart LR
+  A[Service key] --> B[Express and Zod]
+  B --> C[PostgreSQL batch transaction]
+  C --> D[One incident per service and retry ID]
+  E[React desk] --> F[Session and workspace]
+  F --> G[Scoped list and locked transitions]
+  G --> D
 ```
 
----
+A checkout failure at 04:34 UTC displays as 10:04 IST even when the sender retries later. A changed retry returns 409 and rolls back the batch. The owner or a workspace admin can resolve a claimed incident. The desk rereads state after a contested change.
 
-## Local Setup & Verification Commands
+This release covers synchronous intake and responder actions. Redis 7 is available in Compose for future work. There is no notification worker or escalation service in this release. The interface uses original CSS, system fonts and synthetic fixtures. No third-party design assets were used.
 
-### Prerequisites
-- Node.js 20+ and npm
-- Docker Desktop (PostgreSQL 16 + Redis 7)
-
-### Setup Steps
-
-1. **Copy environment template and adjust ports if needed:**
-   ```bash
-   cp .env.example .env
-   ```
-   > **Note:** If a local PostgreSQL instance is already listening on port `5432`, set `POSTGRES_PORT="5433"` and update `DATABASE_URL` in `.env` to use `127.0.0.1:5433`.
-
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-3. **Start PostgreSQL 16 and Redis 7 containers:**
-   ```bash
-   docker compose up -d --wait
-   docker compose ps
-   ```
-
-4. **Generate Prisma client, run migrations, and seed initial data:**
-   ```bash
-   npx prisma generate
-   npm run db:migrate
-   npm run db:seed
-   ```
-
-5. **Verify TypeScript compilation and tests:**
-   ```bash
-   npm run typecheck
-   npm test
-   ```
-
----
-
-## Problems Encountered & Fixes
-
-| Symptom / Error | Root Cause | Fix Applied |
-| :--- | :--- | :--- |
-| `TCP 0.0.0.0:5432 LISTENING` (host `postgresql-x64-19` service occupying port 5432) | Local Windows PostgreSQL service was already bound to `5432`, which collides with Docker Postgres default port mapping. | Set `POSTGRES_PORT="5433"` and updated `DATABASE_URL` in `.env` to `127.0.0.1:5433` so Docker Compose maps `127.0.0.1:5433:5432`. |
-| `Error: P1000: Authentication failed against database server at 127.0.0.1, the provided database credentials for resilience_user are not valid.` | A pre-existing `resiliencenet_pgdata` Docker volume retained an older password, causing `postgres:16-alpine` to ignore the updated `POSTGRES_PASSWORD` in `.env`. | Recreated the Docker volumes cleanly with `docker compose down -v && docker compose up -d --wait` before running `npm run db:migrate`. |
-| `prisma/seed.ts(130,7): error TS2322: Type '{ ... }[]' is not assignable to type 'JsonNull \| InputJsonValue'.` | Under `strict: true`, `Prisma.InputJsonValue` rejects `PlaybookNode[]` / `PlaybookEdge[]` because `Record<string, unknown>` and TS object types lack a strict JSON index signature. | Added a `toJsonValue` helper in `prisma/seed.ts` serializing via `JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue`. |
-| `tsx prisma/seed.ts` does not auto-load `.env` unlike the `prisma` CLI | Running `npm run db:seed` directly via `tsx` skips Prisma CLI's automatic `.env` loading, leaving `DATABASE_URL` and `SEED_USER_PASSWORD` unset if not loaded explicitly. | Added `import "dotenv/config";` at the top of `prisma/seed.ts`. |
+**Release checkpoint** · RN-00 through RN-11 include the compiled browser flow and the [green workflow at bd1a3da](https://github.com/DeepamJha/ResilienceNet/actions/runs/52356501230). See the evidence log for subsequent measurements and remaining checks.
