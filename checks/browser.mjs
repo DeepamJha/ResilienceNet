@@ -12,7 +12,7 @@ try {
     created: 0,
     duplicates: 1,
   });
-  const result = spawnSync("python3", ["checks/browser.py"], {
+  const result = spawnSync(process.platform === "win32" ? "python" : "python3", ["checks/browser.py"], {
     stdio: "inherit",
     env: process.env,
   });

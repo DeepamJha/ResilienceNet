@@ -8,6 +8,10 @@ Open the signed-out page and select **Replay race** to inspect one synthetic che
 
 Each trial produced one 200 and nineteen 409s. This was a loopback test on PostgreSQL 16.13. [Raw results](docs/evidence/race.json) · [Decision and interview guide](docs/decisions.md) · [Release evidence](docs/release-evidence.md) · [Ticket history](CHANGELOG.md)
 
+[Watch the 90-second local walkthrough](docs/evidence/walkthrough.mp4)
+
+![Priya owns the checkout incident](docs/evidence/desk.png)
+
 ## Run from zero
 
 Use Node 24, npm, PowerShell and Docker Desktop with Compose v2. In a new checkout use only disposable data. The API binds to 127.0.0.1. The sample values in .env.example are public local fixtures.
