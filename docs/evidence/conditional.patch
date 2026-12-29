@@ -1,0 +1,25 @@
+diff --git a/src/incidents.ts b/src/incidents.ts
+index 95e4fa2..b8509f9 100644
+--- a/src/incidents.ts
++++ b/src/incidents.ts
+@@ -81,0 +82,11 @@ for (const action of ["claim", "resolve"] as const) {
++        if (action === "claim") {
++          const where = { id, workspaceId: user.workspaceId };
++          const result = await tx.incident.updateMany({
++            where: { ...where, status: "OPEN" },
++            data: { status: "CLAIMED", claimedById: user.id },
++          });
++          const current = await tx.incident.findFirst({ where, select });
++          if (!current) throw new Problem(404, "Incident unavailable");
++          if (!result.count) throw new Problem(409, "Incident changed.");
++          return current;
++        }
+@@ -88 +99 @@ for (const action of ["claim", "resolve"] as const) {
+-        if (row.status !== (action === "claim" ? "OPEN" : "CLAIMED"))
++        if (row.status !== "CLAIMED")
+@@ -101,4 +112 @@ for (const action of ["claim", "resolve"] as const) {
+-          data:
+-            action === "claim"
+-              ? { status: "CLAIMED", claimedById: user.id }
+-              : { status: "RESOLVED" },
++          data: { status: "RESOLVED" },
